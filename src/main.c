@@ -21,8 +21,10 @@ int main(int argc, char **argv) {
 
     for (;;) {
         int c = listener_accept(lfd);
-        if (c < 0) continue;
-        handle_client(c);
+        if (c < 0) 
+            continue;
+        //handle_client(c);
+        client_spawn(c);
     }
     close(lfd);
     return 0;

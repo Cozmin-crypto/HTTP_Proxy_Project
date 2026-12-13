@@ -4,10 +4,28 @@
 #include <string.h>
 #include <strings.h>
 #include <unistd.h>
+#include <pthread.h>
+
+
+
 
 #include "client/request_parser.h"
 #include "common/http.h"
 #include "common/log.h"
+
+
+
+
+#define MAX_CLIENTS 64
+#define CLIENT_TIMEOUT 30 /*cat se asteapta date de la browser */
+
+
+
+static pthread_mutex_t g_clients_lock = PTHREAD_MUTEX_INITIALIZER;
+static int g_active_clients = 0;
+
+
+
 
 static void send_response(int fd, HttpResponse *resp) {
     size_t n;
@@ -35,7 +53,10 @@ static int method_allowed(const char *m) {
     return 0;
 }
 
-void handle_client(int fd) {
+static void handle_client(int fd) {
+
+    set_timeouts(fd, CLIENT_TIMEOUT);
+
     HttpRequest  *req  = calloc(1, sizeof *req);
     HttpResponse *resp = calloc(1, sizeof *resp);
     if (!req || !resp) goto done;
@@ -51,8 +72,30 @@ void handle_client(int fd) {
         goto done;
     }
 
-    if (upstream_fetch(req, resp) != UPSTREAM_OK) {
+    /*if (upstream_fetch(req, resp) != UPSTREAM_OK) {
         send_error(fd, 502, "Bad Gateway", "Nu pot comunica cu serverul");
+        goto done;
+    }*/
+
+    int rc = upstream_fetch(req, resp);
+    if(rc != UPSTREAM_OK)
+    {
+        log_line("[ERR ] %s: cod upstream %d", req->host, rc);
+        switch(rc)
+        {
+            case UPSTREAM_ERR_DNS:
+                send_error(fd, 502, "BAD Gateway", "Nu gasesc serverul DNS"); 
+                break;
+            case UPSTREAM_ERR_CONNECT:
+                send_error(fd, 502, "Bad Gateway", "Nu ma pot conecta la server");
+                break;
+            case UPSTREAM_ERR_TIMEOUT:
+                send_error(fd, 504, "Gateway Timeout", "Serverul nu a raspuns la timp");
+                break;
+            default:
+                send_error(fd, 502, "Bad gateway", "Eroare la comunicarea cu serverul");
+                break;
+        }
         goto done;
     }
 
@@ -66,3 +109,57 @@ done:
     free(resp);
     close(fd);
 }
+
+
+static void *client_thread(void *arg)
+{
+    int fd = *(int*)arg;
+    free(arg);
+
+    handle_client(fd);
+    pthread_mutex_lock(&g_clients_lock);
+    g_active_clients--;
+    pthread_mutex_unlock(&g_clients_lock);
+    return NULL;
+}
+
+
+
+int client_spawn(int fd)
+{
+    pthread_mutex_lock(&g_clients_lock);
+    if(g_active_clients >= MAX_CLIENTS)
+    {
+        pthread_mutex_unlock(&g_clients_lock);
+        send_error(fd, 503, "Service Unavailable", "Prea multi clienti simlutan");
+        close(fd);
+        return -1;
+    }
+    g_active_clients++;
+    pthread_mutex_unlock(&g_clients_lock);
+
+    int* arg = malloc(sizeof *arg);
+    pthread_t t;
+    if(!arg)
+        goto fail;
+    *arg = fd;
+    if(pthread_create(&t, NULL, client_thread, arg) != 0)
+    {
+        free(arg);
+        goto fail;
+    }
+    pthread_detach(t);
+    return 0;
+
+
+
+
+fail:
+    pthread_mutex_lock(&g_clients_lock);
+    g_active_clients--;
+    pthread_mutex_unlock(&g_clients_lock);
+    close(fd);
+    return -1;
+}
+
+
