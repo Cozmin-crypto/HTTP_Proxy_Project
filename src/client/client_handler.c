@@ -27,6 +27,14 @@ static void send_error(int fd, int code, const char *reason, const char *msg) {
     free(resp);
 }
 
+/* SR5: GET, POST, PUT (+ HEAD si DELETE, care vin gratis). CONNECT (HTTPS) nu e implementat. */
+static int method_allowed(const char *m) {
+    static const char *ok[] = { "GET", "HEAD", "POST", "PUT", "DELETE", NULL };
+    for (int i = 0; ok[i]; i++)
+        if (strcasecmp(m, ok[i]) == 0) return 1;
+    return 0;
+}
+
 void handle_client(int fd) {
     HttpRequest  *req  = calloc(1, sizeof *req);
     HttpResponse *resp = calloc(1, sizeof *resp);
@@ -38,8 +46,8 @@ void handle_client(int fd) {
     }
     log_line("[REQ ] %s %s", req->method, req->url);
 
-    if (strcasecmp(req->method, "GET") != 0) {
-        send_error(fd, 501, "Not Implemented", "Etapa 1: doar GET");
+    if (!method_allowed(req->method)) {
+        send_error(fd, 501, "Not Implemented", "Metoda nu este suportata de proxy");
         goto done;
     }
 

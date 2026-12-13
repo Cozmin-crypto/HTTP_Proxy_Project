@@ -4,7 +4,9 @@
 #include <string.h>
 #include <strings.h>
 
-/* Etapa 1: citim linia de start si headerele. Body-ul vine in Etapa 2. */
+#include "common/net_utils.h"
+
+/* Etapa 2: linia de start, headerele si body-ul (Content-Length sau chunked). */
 int request_parse(int fd, HttpRequest *req) {
     Reader r;
     reader_init(&r, fd);
@@ -47,5 +49,23 @@ int request_parse(int fd, HttpRequest *req) {
         else                 snprintf(hv, sizeof hv, "%s:%d", req->host, req->port);
         header_set(req->headers, &req->header_count, "Host", hv);
     }
+
+    /* Expect: 100-continue (curl il pune la body-uri mari): raspundem noi si il scoatem */
+    const char *expect = header_get(req->headers, req->header_count, "Expect");
+    if (expect && strcasestr(expect, "100-continue")) {
+        send_all(fd, "HTTP/1.1 100 Continue\r\n\r\n", 25);
+        header_remove(req->headers, &req->header_count, "Expect");
+    }
+
+    /* Body: doar daca exista Content-Length sau Transfer-Encoding: chunked */
+    int chunked = 0;
+    const char *te = header_get(req->headers, req->header_count, "Transfer-Encoding");
+    if (te && strcasestr(te, "chunked")) chunked = 1;
+
+    if (http_read_body(&r, req->headers, req->header_count, 0,
+                       &req->body, &req->body_len) < 0) return -1;
+
+    /* body-ul e acum decodat: headerele trebuie sa spuna acelasi lucru */
+    if (chunked) http_sync_body_headers(req->headers, &req->header_count, req->body_len);
     return 0;
 }
