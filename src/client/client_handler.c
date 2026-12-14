@@ -12,7 +12,7 @@
 #include "client/request_parser.h"
 #include "common/http.h"
 #include "common/log.h"
-
+#include "client/intercept.h"
 
 
 
@@ -77,6 +77,16 @@ static void handle_client(int fd) {
         goto done;
     }*/
 
+    if(intercept_request(req) == DEC_DROP)
+    {
+        log_line("[DROP] cerere anulata: %s", req->url);
+        send_error(fd, 403, "Forbidden", "Cererea a fost anulata de utilizator");
+        goto done;
+    }
+
+
+
+
     int rc = upstream_fetch(req, resp);
     if(rc != UPSTREAM_OK)
     {
@@ -96,6 +106,13 @@ static void handle_client(int fd) {
                 send_error(fd, 502, "Bad gateway", "Eroare la comunicarea cu serverul");
                 break;
         }
+        goto done;
+    }
+
+    if(intercept_response(resp) == DEC_DROP)
+    {
+        log_line("[FROP] raspuns anulaat: %s", req -> url);
+        send_error(fd, 403, "Forbidden", "Raspunsul a fost anulat de utilizator");
         goto done;
     }
 

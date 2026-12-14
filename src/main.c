@@ -6,6 +6,8 @@
 #include "client/client_handler.h"
 #include "client/listener.h"
 #include "common/log.h"
+#include "client/ui_cli.h"
+
 
 /* Etapa 1: proxy simplu, un singur client pe rand, doar GET.
    Folosire: ./proxy [port] [ip]    (implicit 8080 si 127.0.0.1) */
@@ -16,9 +18,10 @@ int main(int argc, char **argv) {
     signal(SIGPIPE, SIG_IGN);
 
     int lfd = listener_start(ip, port);
-    if (lfd < 0) return 1;
+    if (lfd < 0) 
+        return 1;
     log_line("Proxy pornit pe %s:%d", ip, port);
-
+    ui_cli_start();
     for (;;) {
         int c = listener_accept(lfd);
         if (c < 0) 
