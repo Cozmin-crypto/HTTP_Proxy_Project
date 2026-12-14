@@ -1,4 +1,4 @@
-#ifndef INCTERCEPT_H
+#ifndef INTERCEPT_H
 #define INTERCEPT_H
 
 #include "common/http.h"
@@ -13,7 +13,7 @@ typedef enum
 typedef enum
 {
     MSG_REQUEST = 0,
-    MSG_RESPONDE
+    MSG_RESPONSE
 }MessageType;
 
 

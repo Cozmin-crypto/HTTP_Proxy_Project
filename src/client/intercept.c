@@ -157,9 +157,9 @@ Decision intercept_request(HttpRequest *req)
 }
 
 
-Decision intercept_responde(HttpResponse *resp)
+Decision intercept_response(HttpResponse *resp)
 { 
-    return wait_for_decision(MSG_RESPONDE, resp);
+    return wait_for_decision(MSG_RESPONSE, resp);
 }
 
 
