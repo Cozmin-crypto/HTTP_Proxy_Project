@@ -1,0 +1,6 @@
+proxy 
+build/
+*.o
+*.d proxy
+.vscode/
+proxy
