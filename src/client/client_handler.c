@@ -112,7 +112,7 @@ static void handle_client(int fd) {
     if(intercept_response(resp) == DEC_DROP)
     {
         log_line("[FROP] raspuns anulaat: %s", req -> url);
-        send_error(fd, 403, "Forbidden", "Raspunsul a fost anulat de utilizator");
+        send_error(fd, 403, "Forbi dden", "Raspunsul a fost anulat de utilizator");
         goto done;
     }
 

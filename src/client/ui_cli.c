@@ -79,9 +79,11 @@ static void *cli_thread(void *arg)
         {
             if(intercept_decide(id, DEC_DROP) < 0)
                 printf("mesajul #%d nu exista sau nu e oprit", id);
-            else
-                printf("comanda necunoscuta (scrie help)\n");
+
         }
+        else
+            printf("comanda necunoscuta (scrie help)\n");
+
     }
     return NULL;
 }

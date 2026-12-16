@@ -34,3 +34,53 @@ Folosesc curl -x http://127.0.0.1:8080 http://example.com și compar rezultatul 
 Setez proxy-ul în Firefox și deschid site-uri HTTP simple.
 Încerc cereri greșite, un server care nu există și mai multe cereri curl în paralel.
 
+
+
+
+Comenzi pentru testare:
+0. Pregatirea surselor: 
+    pkill proxy
+    pkill -f test_server.py 
+    make
+
+Terminal 1: deschizi serverul de test cu python 
+    python3 /tools/server_test.py 9000
+Terminal 2: deschizi serverul proxy 
+    ./proxy 8080
+Terminal 3: (aici scrii comenzile pentru teste on, list, f, d. f si d au nevoie de id ul mesajului) 
+    X="curl -s --noproxy '' -x http://127.0.0.1:8080"
+
+
+
+
+1.   GET cu chunked         ->hello chunked world 
+    $X http://127.0.0.1:9000/chunked 
+            --serverul trimite pe bucati, iar proxy ul decodeaza si le lipeste 
+
+2. POST (body in cerere)     -> POST got 10 bytes: salut=lume
+    $X -d 'salut=lume' http://127.0.0.1:9000/echo
+        ---proxy ul citeste si body ul cererii si il trimite server ului neschimbat
+
+3. HEAD (fara body)       ->HTTP/1.1 200 OK, imediat 
+    $X -I http://127.0.0.1:9000/
+            --la HEAD serverul nu trimite body ul, iar proxy ul nu asteapta niciunul. Cererea e facuta sa ceara doar head ul mesajului 
+
+4. PUT si DELETE            -> 200
+    $X -X PUT -d abc http://127.0.0.1:9000/echo 
+    $X -i -X DELETE http://127.0.0.1:9000/echo
+
+
+
+5. EROARE 404 / 502 / 501 
+    $X -i http://127.0.0.1:9000/nu_exista | head -1    ->404 (transmis)
+    $X -i http://127.0.0.1:9999/ | head -1             ->502 (port inchis)
+    $X -i -X PATCH http://127.0.0.1:9000/echo | head -1 -> 501 (metoda nesuportata)
+
+
+6. THREADu ri  (5 cereri lente deodata )   -> output asteptat aprox 1 ms, nu 5s 
+    time(for i in 1 2 3 4 5; do $X -o /dev/null 'http://127.0.0.1:9000/slow?sec=1' & done ; wait)
+            ---fiecare client are propriul fir de executie => output ul precizat mai sus 
+
+
+
+
